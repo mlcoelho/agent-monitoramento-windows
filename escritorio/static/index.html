@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Escritório MC</title>
+  <style>
+    :root {
+      --bg: #1b2430;
+      --wall: #243140;
+      --floor: #c9a36a;
+      --floor-dark: #b0894f;
+      --ink: #f4efe6;
+      --muted: #c9d0d8;
+      --working: #3d9b6e;
+      --needs: #d0892b;
+      --done: #4d7ea8;
+      --failed: #b84a4a;
+      --panel: #16202b;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font-family: "Segoe UI", sans-serif; }
+    body { display: grid; grid-template-rows: auto 1fr; }
+    header {
+      display: flex; justify-content: space-between; align-items: center; gap: 16px;
+      padding: 14px 20px; background: #121922; border-bottom: 1px solid #2c3b4c;
+    }
+    h1 { margin: 0; font-size: 22px; font-weight: 650; }
+    .meta { color: var(--muted); font-size: 13px; }
+    .counts { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill { padding: 6px 10px; border-radius: 999px; font-size: 13px; background: #223140; }
+    .pill.working { outline: 1px solid var(--working); }
+    .pill.needs_you { outline: 1px solid var(--needs); }
+    .pill.done { outline: 1px solid var(--done); }
+    .pill.failed { outline: 1px solid var(--failed); }
+    main { display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
+    .office {
+      position: relative; overflow: hidden; min-height: 560px;
+      background:
+        linear-gradient(#2b3a4b 0 38%, transparent 38%),
+        repeating-linear-gradient(90deg, var(--floor) 0 48px, var(--floor-dark) 48px 50px);
+    }
+    .window {
+      position: absolute; top: 28px; right: 36px; width: 180px; height: 90px;
+      background: linear-gradient(#8ec4e8, #d7eefc); border: 8px solid #6b5438; border-radius: 4px;
+    }
+    .door {
+      position: absolute; left: 28px; top: 78px; width: 70px; height: 130px;
+      background: #6d4b32; border: 4px solid #4a3222; border-radius: 4px 4px 0 0;
+    }
+    .door:after {
+      content: ""; position: absolute; right: 10px; top: 62px; width: 8px; height: 8px; border-radius: 50%; background: #e6c27a;
+    }
+    .zone-label {
+      position: absolute; color: #2b2116; font-size: 12px; font-weight: 700; letter-spacing: .04em;
+      background: rgba(255,255,255,.35); padding: 2px 8px; border-radius: 999px;
+    }
+    .desk {
+      position: absolute; width: 92px; height: 28px; background: #7a5434; border-radius: 4px;
+      box-shadow: 0 10px 0 #5b3d26;
+    }
+    .doll {
+      position: absolute; width: 120px; text-align: center; cursor: pointer; user-select: none;
+      transition: left 1.2s linear, top 1.2s linear;
+    }
+    .doll svg { width: 54px; height: 78px; display: block; margin: 0 auto; }
+    .doll .tag {
+      margin-top: 2px; font-size: 11px; line-height: 1.2; color: #1d160f;
+      background: rgba(255,255,255,.78); border-radius: 6px; padding: 2px 4px;
+      max-width: 128px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .doll.working { animation: walk 1.1s ease-in-out infinite; }
+    .doll.needs_you { animation: wave 0.9s ease-in-out infinite; }
+    .doll.failed { filter: saturate(.7); }
+    .doll.selected .tag { outline: 2px solid #1d160f; }
+    @keyframes walk {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+    @keyframes wave {
+      0%, 100% { transform: rotate(0deg); }
+      50% { transform: rotate(-6deg); }
+    }
+    aside {
+      background: var(--panel); border-left: 1px solid #2c3b4c; padding: 16px; overflow: auto;
+    }
+    aside h2 { margin: 0 0 8px; font-size: 16px; }
+    aside p { margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .empty {
+      position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px;
+      color: #2b2116; font-size: 18px; background: rgba(255,255,255,.18);
+    }
+    .banner {
+      display: none; margin: 12px 20px 0; padding: 10px 12px; border-radius: 8px; background: #3a2a16; color: #ffe7c2;
+    }
+    button {
+      background: #2d4156; color: white; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer;
+    }
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+      aside { border-left: 0; border-top: 1px solid #2c3b4c; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Escritório MC</h1>
+      <div class="meta" id="meta">Lendo os trabalhos desta máquina…</div>
+    </div>
+    <div class="counts">
+      <div class="pill working" id="c-working">Trabalhando: 0</div>
+      <div class="pill needs_you" id="c-needs">Precisa de você: 0</div>
+      <div class="pill done" id="c-done">Concluído: 0</div>
+      <div class="pill failed" id="c-failed">Parou: 0</div>
+      <button id="notify-btn" type="button">Ativar avisos</button>
+    </div>
+  </header>
+  <div class="banner" id="banner"></div>
+  <main>
+    <section class="office" id="office">
+      <div class="window"></div>
+      <div class="door" title="Recepção"></div>
+      <div class="zone-label" style="left:24px; top:214px;">Recepção</div>
+      <div class="zone-label" style="left:46%; top:46%;">Mesas</div>
+      <div class="desk" style="left:42%; top:58%;"></div>
+      <div class="desk" style="left:58%; top:58%;"></div>
+      <div class="desk" style="left:74%; top:58%;"></div>
+      <div class="desk" style="left:50%; top:74%;"></div>
+      <div class="desk" style="left:66%; top:74%;"></div>
+    </section>
+    <aside>
+      <h2 id="detail-title">Nenhum boneco selecionado</h2>
+      <p id="detail-body">Clique em um boneco para ver o trabalho. Os chats entram aqui quando o nome ou o pedido começa com MC-.</p>
+      <p id="ignored"></p>
+      <p><a href="?demo=1" style="color:#9fd0ff;">Ver exemplo do escritório</a></p>
+    </aside>
+  </main>
+  <script>
+    const office = document.getElementById("office");
+    const banner = document.getElementById("banner");
+    const demo = new URLSearchParams(location.search).get("demo") === "1";
+    const dolls = new Map();
+    let selected = null;
+    let previous = {};
+    let primed = false;
+
+    const shirts = ["#d96b4c", "#3d7ea6", "#6a4c93", "#2f8f6b", "#c9842a", "#b84a6a"];
+
+    function hash(text) {
+      let n = 0;
+      for (const ch of text) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+      return n;
+    }
+
+    function dollSvg(color, status) {
+      const eye = status === "needs_you" ? "#1d160f" : "#1d160f";
+      return `<svg viewBox="0 0 54 78" aria-hidden="true">
+        <circle cx="27" cy="14" r="11" fill="#f1c7a1"/>
+        <circle cx="23" cy="13" r="1.4" fill="${eye}"/>
+        <circle cx="31" cy="13" r="1.4" fill="${eye}"/>
+        <path d="M22 18 Q27 22 32 18" stroke="#1d160f" fill="none" stroke-width="1.2"/>
+        <rect x="16" y="26" width="22" height="24" rx="6" fill="${color}"/>
+        <rect x="12" y="28" width="6" height="16" rx="3" fill="${color}"/>
+        <rect x="36" y="28" width="6" height="16" rx="3" fill="${color}"/>
+        <rect x="18" y="50" width="7" height="20" rx="3" fill="#2c3b4c"/>
+        <rect x="29" y="50" width="7" height="20" rx="3" fill="#2c3b4c"/>
+      </svg>`;
+    }
+
+    function place(job, index, total) {
+      const officeBox = office.getBoundingClientRect();
+      const w = officeBox.width || 800;
+      const h = officeBox.height || 500;
+      if (job.status === "needs_you") {
+        return {
+          left: Math.max(8, Math.min(28 + (index % 3) * 78, w - 128)),
+          top: 150 + Math.floor(index / 3) * 90
+        };
+      }
+      if (job.status === "working") {
+        const lane = index % 4;
+        const t = (Date.now() / 1800 + index) % 2;
+        const x = 120 + lane * 70 + (t < 1 ? t : 2 - t) * 50;
+        return {
+          left: Math.max(8, Math.min(x, w - 128)),
+          top: Math.max(90, Math.min(h * 0.42 + lane * 18, h - 110))
+        };
+      }
+      let left;
+      let top;
+      if (job.status === "failed") {
+        left = w - 130;
+        top = 150 + index * 86;
+      } else {
+        const col = index % 3;
+        const row = Math.floor(index / 3);
+        left = Math.max(16, w * 0.38 + col * 110);
+        top = h * 0.52 + row * 90;
+      }
+      return {
+        left: Math.max(8, Math.min(left, w - 128)),
+        top: Math.max(90, Math.min(top, h - 110))
+      };
+    }
+
+    function statusLabel(status) {
+      return {
+        working: "trabalhando",
+        needs_you: "precisa de você",
+        done: "concluído",
+        failed: "parou com erro"
+      }[status] || status;
+    }
+
+    function showBanner(text) {
+      banner.style.display = "block";
+      banner.textContent = text;
+    }
+
+    function maybeNotify(job, oldStatus) {
+      if (!primed || oldStatus === job.status) return;
+      const text = job.status === "needs_you"
+        ? `${job.name} precisa de você.`
+        : job.status === "done"
+          ? `${job.name} terminou.`
+          : job.status === "failed"
+            ? `${job.name} parou com erro.`
+            : "";
+      if (!text) return;
+      showBanner(text);
+      if (window.Notification && Notification.permission === "granted") {
+        new Notification("Escritório MC", { body: text });
+      }
+    }
+
+    function render(data) {
+      document.getElementById("meta").textContent =
+        `${data.machine} · filtro ${data.filter} · ${data.jobs.length} trabalho(s)` +
+        (data.demo ? " · exemplo" : "");
+      document.getElementById("c-working").textContent = `Trabalhando: ${data.counts.working || 0}`;
+      document.getElementById("c-needs").textContent = `Precisa de você: ${data.counts.needs_you || 0}`;
+      document.getElementById("c-done").textContent = `Concluído: ${data.counts.done || 0}`;
+      document.getElementById("c-failed").textContent = `Parou: ${data.counts.failed || 0}`;
+      document.getElementById("ignored").textContent = data.demo
+        ? "Este é um exemplo visual. A tela ao vivo mostra só os chats MC- desta máquina."
+        : `Outros chats fora do filtro MC-: ${data.ignored || 0}.`;
+
+      const empty = office.querySelector(".empty");
+      if (empty) empty.remove();
+      if (!data.jobs.length) {
+        const box = document.createElement("div");
+        box.className = "empty";
+        box.innerHTML = "Nenhum trabalho MC- nesta máquina.<br>Renomeie o chat ou comece o pedido com MC- e a descrição.";
+        office.appendChild(box);
+      }
+
+      const seen = new Set();
+      const groups = { needs_you: [], working: [], done: [], failed: [] };
+      data.jobs.forEach(job => (groups[job.status] || groups.done).push(job));
+      let runningIndex = 0;
+      for (const status of ["needs_you", "working", "failed", "done"]) {
+        groups[status].forEach((job) => {
+          seen.add(job.id);
+          let el = dolls.get(job.id);
+          if (!el) {
+            el = document.createElement("div");
+            el.className = "doll";
+            el.innerHTML = dollSvg(shirts[hash(job.id) % shirts.length], job.status) + `<div class="tag"></div>`;
+            el.addEventListener("click", () => selectJob(job.id));
+            office.appendChild(el);
+            dolls.set(job.id, el);
+          }
+          el.className = `doll ${job.status}${selected === job.id ? " selected" : ""}`;
+          el.querySelector(".tag").textContent = job.name;
+          el.dataset.id = job.id;
+          const pos = place(job, runningIndex, data.jobs.length);
+          el.style.left = pos.left + "px";
+          el.style.top = pos.top + "px";
+          maybeNotify(job, previous[job.id]);
+          previous[job.id] = job.status;
+          runningIndex += 1;
+        });
+      }
+      for (const [id, el] of dolls) {
+        if (!seen.has(id)) {
+          el.remove();
+          dolls.delete(id);
+        }
+      }
+      primed = true;
+      if (selected) {
+        const job = data.jobs.find(item => item.id === selected);
+        if (job) fillDetail(job);
+      }
+    }
+
+    function fillDetail(job) {
+      document.getElementById("detail-title").textContent = job.name;
+      document.getElementById("detail-body").textContent =
+        `${statusLabel(job.status)}. ${job.subtitle || "Sem detalhe extra."} ${job.workspace ? "Pasta: " + job.workspace : ""}`;
+    }
+
+    function selectJob(id) {
+      selected = id;
+      const el = dolls.get(id);
+      if (el) {
+        document.querySelectorAll(".doll").forEach(node => node.classList.remove("selected"));
+        el.classList.add("selected");
+      }
+    }
+
+    async function tick() {
+      const url = demo ? "/api/office?demo=1" : "/api/office";
+      const res = await fetch(url, { cache: "no-store" });
+      const data = await res.json();
+      render(data);
+    }
+
+    document.getElementById("notify-btn").addEventListener("click", async () => {
+      if (!window.Notification) return;
+      await Notification.requestPermission();
+    });
+
+    tick();
+    setInterval(tick, 1200);
+    window.addEventListener("resize", tick);
+  </script>
+</body>
+</html>
